@@ -25,6 +25,7 @@ public final class SleepUi {
     private SleepUi() {}
 
     public static void register(IEventBus gameBus) {
+        Zoom.register(gameBus);
         ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
                 () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> new SleepScreen(parent)));
         gameBus.addListener(EventPriority.NORMAL, false, ScreenEvent.Init.Post.class, e -> {   // the title screen after a crash in Sleepium: what to do (once)
@@ -56,6 +57,7 @@ public final class SleepUi {
             if (e.phase == TickEvent.Phase.START) Hud.tickStart();
             if (e.phase == TickEvent.Phase.END) {
                 Hud.tickEnd();
+                Zoom.tick();
                 dev.lull.optsupport.GpuAnim.menuTick();
                 profileTick();
             }
