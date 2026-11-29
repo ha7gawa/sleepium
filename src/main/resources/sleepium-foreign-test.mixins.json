@@ -9,7 +9,8 @@
     "ForeignFurnaceMixin",
     "ForeignChunkGenOverwriteMixin",
     "ForeignIoWorkerTouchMixin",
-    "ForeignDensityFieldMixin"
+    "ForeignDensityFieldMixin",
+    "ForeignDensityNoiseChunkMixin"
   ],
   "injectors": {
     "defaultRequire": 1

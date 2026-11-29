@@ -12,6 +12,7 @@ public final class ForeignPlugin implements IMixinConfigPlugin {
         if (mixin.endsWith("ForeignChunkGenOverwriteMixin")) return Boolean.getBoolean("sleep.test.overwriteChunkGen");   // (issue #16)
         if (mixin.endsWith("ForeignIoWorkerTouchMixin")) return Boolean.getBoolean("sleep.test.touchIoWorker");   // (issue #18)
         if (mixin.endsWith("ForeignDensityFieldMixin")) return Boolean.getBoolean("sleep.test.densityFields");   // (issue #19)
+        if (mixin.endsWith("ForeignDensityNoiseChunkMixin")) return Boolean.getBoolean("sleep.test.byepregenDfc");
         return Boolean.getBoolean("sleep.foreignTest");
     }
     @Override public void onLoad(String mixinPackage) {}
