@@ -35,7 +35,11 @@ public final class Hud {
     static final float SCALE_MIN = 0.25f, SCALE_MAX = 4f;
     /** a widget's place: off, a corner's group, or a box of its own */
     static final String[] CORNERS = {"off", "tl", "tr", "bl", "br", "own"};
+    static final String[] COLOR_NAMES = {"default", "white", "yellow", "gold", "orange", "red", "pink", "purple", "blue", "aqua", "green", "gray"};
+    static final int[] COLOR_RGB = {0, 0xFFFFFFFF, 0xFFFFFF55, 0xFFFFAA00, 0xFFFF8833, 0xFFFF5555, 0xFFFF77CC, 0xFFCC66FF, 0xFF5599FF, 0xFF55FFFF, 0xFF55FF55, 0xFFAAAAAA};
     private static final Map<String, String> CORNER = new LinkedHashMap<>();
+    /** optional per-widget colour override (name from COLOR_NAMES or #RRGGBB; absent = widget default) */
+    private static final Map<String, String> COLOR = new LinkedHashMap<>();
     /** where a box was moved (a corner's group by the corner's name, a widget's own box by the widget's): fractions of the room
      *  beside the box, 0 = the left / top edge, 1 = the right / bottom one - a box stays on the screen at any window size
      *  (players asked to drag the HUD anywhere, 11-25) */
@@ -64,12 +68,19 @@ public final class Hud {
                 if (line.startsWith("#") || eq < 0) continue;
                 String k = line.substring(0, eq).trim(), v = line.substring(eq + 1).trim().toLowerCase(Locale.ROOT);
                 if (k.startsWith("hud.") && CORNER.containsKey(k.substring(4)) && java.util.Arrays.asList(CORNERS).contains(v)) CORNER.put(k.substring(4), v);
+                if (k.startsWith("hud.color.") && CORNER.containsKey(k.substring(10)) && (v.equals("default") || parseColor(v) != 0)) {
+                    if (v.equals("default")) COLOR.remove(k.substring(10));
+                    else COLOR.put(k.substring(10), v);
+                }
                 if (k.equals("hud.refreshMs")) refreshMs = Math.max(50, Math.min(2000, Integer.parseInt(v)));
                 if (k.equals("hud.scale")) scale = clampScale(Float.parseFloat(v));
                 if (k.startsWith("hud.pos.")) {
                     String[] xy = v.split(",");
                     if (xy.length == 2) setPos(k.substring(8), Float.parseFloat(xy[0].trim()), Float.parseFloat(xy[1].trim()));
                 }
+                if (k.equals("zoom.enabled")) Zoom.enabled = Boolean.parseBoolean(v);
+                if (k.equals("zoom.smoothCamera")) Zoom.smoothCamera = Boolean.parseBoolean(v);
+                if (k.equals("zoom.smoothTransition")) Zoom.smoothTransition = Boolean.parseBoolean(v);
             }
         } catch (Exception e) {
             System.out.println("[sleep/hud] " + f + ": " + e);
@@ -77,14 +88,19 @@ public final class Hud {
     }
 
     static synchronized void save() {
-        StringBuilder sb = new StringBuilder("# Sleepium's HUD: each widget's corner (off, tl, tr, bl, br; own = a box of its own), how often it is redrawn,\n"
-                + "# its size (hud.scale, 0.25-4), where a box was moved (hud.pos.<corner or widget>=x,y: 0 = left / top, 1 = right / bottom).\n"
-                + "# The settings screen (Options -> Sleepium -> HUD) writes this file; a modpack may ship its own.\n");
+        StringBuilder sb = new StringBuilder("# Sleepium's HUD & zoom: each widget's corner (off, tl, tr, bl, br; own = a box of its own), optional colour\n"
+                + "# (hud.color.<widget>=default|white|yellow|gold|orange|red|pink|purple|blue|aqua|green|gray|#RRGGBB), refresh rate,\n"
+                + "# size (hud.scale, 0.25-4), box positions (hud.pos.<corner or widget>=x,y), and zoom settings.\n"
+                + "# The settings screen (Options -> Sleepium) writes this file; a modpack may ship its own.\n");
         for (var e : CORNER.entrySet()) sb.append("hud.").append(e.getKey()).append('=').append(e.getValue()).append('\n');
+        for (var e : new java.util.TreeMap<>(COLOR).entrySet()) sb.append("hud.color.").append(e.getKey()).append('=').append(e.getValue()).append('\n');
         sb.append("hud.refreshMs=").append(refreshMs).append('\n');
         sb.append("hud.scale=").append(scale).append('\n');
         for (var e : new java.util.TreeMap<>(POS).entrySet())
             sb.append("hud.pos.").append(e.getKey()).append('=').append(String.format(Locale.ROOT, "%.4f,%.4f", e.getValue()[0], e.getValue()[1])).append('\n');
+        sb.append("zoom.enabled=").append(Zoom.enabled).append('\n');
+        sb.append("zoom.smoothCamera=").append(Zoom.smoothCamera).append('\n');
+        sb.append("zoom.smoothTransition=").append(Zoom.smoothTransition).append('\n');
         try {
             Files.createDirectories(file().getParent());
             Files.writeString(file(), sb, StandardCharsets.UTF_8);
@@ -92,6 +108,54 @@ public final class Hud {
             System.out.println("[sleep/hud] " + file() + ": " + e);
         }
         TEXTURE.invalidate();
+    }
+
+    static int parseColor(String spec) {
+        if (spec == null || spec.isBlank() || spec.equals("default")) return 0;
+        String s = spec.trim().toLowerCase(Locale.ROOT);
+        for (int i = 1; i < COLOR_NAMES.length; i++) if (COLOR_NAMES[i].equals(s)) return COLOR_RGB[i];
+        if (s.startsWith("#") && s.length() == 7) {
+            try {
+                return 0xFF000000 | Integer.parseInt(s.substring(1), 16);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return 0;
+    }
+
+    static String colorName(String w) {
+        load();
+        return COLOR.getOrDefault(w, "default");
+    }
+
+    static int colorRgb(String w) {
+        return parseColor(colorName(w));
+    }
+
+    static void color(String w, String spec) {
+        load();
+        if (spec == null || spec.equals("default") || parseColor(spec) == 0) COLOR.remove(w);
+        else COLOR.put(w, spec.trim().toLowerCase(Locale.ROOT));
+        save();
+    }
+
+    static void cycleColor(String w, int step) {
+        String cur = colorName(w);
+        int idx = 0;
+        for (int i = 0; i < COLOR_NAMES.length; i++) {
+            if (COLOR_NAMES[i].equals(cur)) {
+                idx = i;
+                break;
+            }
+        }
+        int next = Math.floorMod(idx + step, COLOR_NAMES.length);
+        color(w, COLOR_NAMES[next]);
+    }
+
+    static void resetColors() {
+        load();
+        COLOR.clear();
+        save();
     }
 
     /** the size or a place changed (not yet saved): the next frame redraws */
@@ -440,6 +504,7 @@ public final class Hud {
             String c = corner(w);
             if (c.equals("off")) continue;
             List<Item> items = byCorner.computeIfAbsent(c.equals("own") ? w : c, k -> new ArrayList<>());
+            int start = items.size();
             switch (w) {
                 case "fps" -> items.add(new Item(String.format(Locale.ROOT, "FPS %d · frame p50 %.2f · p99 %.2f ms", mc.getFps(), pct[0], pct[1]), TEXT));
                 case "graph" -> items.add(new Item(null, 0));
@@ -469,6 +534,10 @@ public final class Hud {
                 case "clock" -> items.add(new Item(HudInfo.clock(), DIM));
                 default -> {
                 }
+            }
+            int custom = colorRgb(w);
+            if (custom != 0 && !w.equals("graph")) {
+                for (int i = start; i < items.size(); i++) items.set(i, new Item(items.get(i).text(), custom));
             }
         }
         int top = top();
@@ -527,7 +596,9 @@ public final class Hud {
             int bh = (int) Math.max(1, Math.min(GRAPH_H, Math.round(GRAPH_H * d / full)));
             boolean st = d > Math.max(2 * medianNs, medianNs + 17_000_000L);
             int bx = x + GRAPH_W - 1 - i;
-            g.fill(bx, y + GRAPH_H - bh, bx + 1, y + GRAPH_H, st ? BAD : d > 1.5 * medianNs ? WARN : GOOD);
+            int barGood = colorRgb("graph");
+            if (barGood == 0) barGood = GOOD;
+            g.fill(bx, y + GRAPH_H - bh, bx + 1, y + GRAPH_H, st ? BAD : d > 1.5 * medianNs ? WARN : barGood);
             if (GC[idx] > 0) {
                 int gh = (int) Math.max(1, Math.min(bh, Math.round(GRAPH_H * GC[idx] / full)));
                 g.fill(bx, y + GRAPH_H - bh, bx + 1, y + GRAPH_H - bh + gh, 0xFFB388FF);   // the GC pause's share, violet

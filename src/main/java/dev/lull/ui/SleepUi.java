@@ -18,7 +18,8 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 public final class SleepUi {
     private SleepUi() {}
 
-    public static void register(ModContainer container, IEventBus gameBus) {
+    public static void register(IEventBus modBus, ModContainer container, IEventBus gameBus) {
+        Zoom.register(modBus, gameBus);
         container.registerExtensionPoint(IConfigScreenFactory.class, (IConfigScreenFactory) (c, parent) -> new SleepScreen(parent));
         gameBus.addListener(ScreenEvent.Init.Post.class, e -> {   // the title screen after a crash in Sleepium: what to do (once)
             if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.TitleScreen title)) return;
@@ -44,7 +45,10 @@ public final class SleepUi {
             Hud.frameStart();
         });
         gameBus.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Pre.class, e -> Hud.tickStart());
-        gameBus.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class, e -> Hud.tickEnd());
+        gameBus.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class, e -> {
+            Hud.tickEnd();
+            Zoom.tick();
+        });
         gameBus.addListener(net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class, e -> SleepStats.serverTick(e.getServer()));
         gameBus.addListener(net.neoforged.neoforge.client.event.RenderGuiEvent.Post.class, e -> {
             if (Minecraft.getInstance().screen == null) Hud.draw(e.getGuiGraphics());

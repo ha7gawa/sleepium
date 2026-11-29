@@ -142,7 +142,7 @@ public final class SleepScreen extends Screen {
         sidebar();
         int contentTop = TOP;
         if (page == MODS && modSel == null) {
-            EditBox search = new EditBox(font, SIDEBAR_W + 10, TOP, width - SIDEBAR_W - 20, 18, Component.translatable("sleepium.ui.mods.search"));
+            EditBox search = new EditBox(font, SIDEBAR_W + 10, 4, width - SIDEBAR_W - 20, 18, Component.translatable("sleepium.ui.mods.search"));
             search.setHint(Component.translatable("sleepium.ui.mods.search").withStyle(ChatFormatting.DARK_GRAY));
             search.setValue(modFilter);
             search.setResponder(x -> {
@@ -150,10 +150,8 @@ public final class SleepScreen extends Screen {
                 fill();
             });
             addRenderableWidget(search);
-            contentTop = TOP + 24;
-        }
-        if (page == FLAGS) {
-            EditBox search = new EditBox(font, SIDEBAR_W + 10, TOP, width - SIDEBAR_W - 20, 18, Component.translatable("sleepium.ui.search"));
+        } else {
+            EditBox search = new EditBox(font, SIDEBAR_W + 10, 4, width - SIDEBAR_W - 20, 18, Component.translatable("sleepium.ui.search"));
             search.setHint(Component.translatable("sleepium.ui.search").withStyle(ChatFormatting.DARK_GRAY));
             search.setValue(filter);
             search.setResponder(s -> {
@@ -161,7 +159,6 @@ public final class SleepScreen extends Screen {
                 fill();
             });
             addRenderableWidget(search);
-            contentTop = TOP + 24;
         }
         list = new OptList(minecraft, width - SIDEBAR_W, height - contentTop - BOTTOM - DESC_H, contentTop, 24, Math.min(400, width - SIDEBAR_W - 24));
         list.setX(SIDEBAR_W);
@@ -190,6 +187,7 @@ public final class SleepScreen extends Screen {
     private void sideEntry(int p, Component name) {
         Button b = Button.builder(name, x -> {
             page = p;
+            if (p != FLAGS) filter = "";
             rebuildWidgets();
         }).size(SIDEBAR_W - 16, 20).build();
         b.active = page != p;
@@ -198,6 +196,10 @@ public final class SleepScreen extends Screen {
 
     private void fill() {
         list.clear();
+        if (page != MODS && !filter.isBlank()) {
+            fillFlags(null);
+            return;
+        }
         if (page == OVERVIEW) fillOverview();
         else if (page == SHADERS) fillShaders();
         else if (page == FLAGS) fillFlags(null);
@@ -257,6 +259,7 @@ public final class SleepScreen extends Screen {
             hud.setMessage(on(SleepStats.hud));
             return null;
         }, Component.translatable("sleepium.ui.hud.tip"), hud));
+        addZoomRow();
         Button recal = Button.builder(Component.translatable("sleepium.ui.calibration.again"), x -> {
             dev.lull.optsupport.Calibration.reset();
             flash = Component.translatable("sleepium.ui.calibration.done").withStyle(ChatFormatting.GREEN);
@@ -343,8 +346,45 @@ public final class SleepScreen extends Screen {
 
     // ------------------------------------------------------------------ flags (a group's, or all with search)
 
+    private void addZoomRow() {
+        Hud.load();
+        Button smooth = Button.builder(Component.empty(), x -> {
+            Zoom.smoothCamera = !Zoom.smoothCamera;
+            Hud.save();
+        }).size(96, 20).build();
+        Button zoom = Button.builder(Component.empty(), x -> {
+            Zoom.enabled = !Zoom.enabled;
+            Hud.save();
+        }).size(60, 20).build();
+        list.add(new Row(() -> Component.translatable("sleepium.ui.zoom", Zoom.keyName()), () -> {
+            smooth.setMessage(Component.translatable("sleepium.ui.zoom.smooth", on(Zoom.smoothCamera)));
+            smooth.active = Zoom.enabled;
+            zoom.setMessage(on(Zoom.enabled));
+            return null;
+        }, Component.translatable("sleepium.ui.zoom.tip", Zoom.keyName()), smooth, zoom));
+    }
+
+    private static Component colorLabel(String w) {
+        String name = Hud.colorName(w);
+        int rgb = Hud.colorRgb(w);
+        if (rgb == 0) return Component.translatable("sleepium.ui.hud.color.default").withStyle(ChatFormatting.GRAY);
+        Component text = name.startsWith("#") ? Component.literal(name.toUpperCase(Locale.ROOT))
+                : Component.translatable("sleepium.ui.hud.color." + name);
+        return Component.literal("\u25A0 ").append(text).withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(rgb & 0xFFFFFF));
+    }
+
     private void fillFlags(String group) {
         String f = filter.toLowerCase(Locale.ROOT);
+        if (group == null && !f.isEmpty()) {
+            if ("zoom".contains(f) || f.contains("zoom") || f.contains("fov") || f.contains("optifine") || f.contains("camera")) addZoomRow();
+            if ("hud".contains(f) || f.contains("hud") || f.contains("color") || f.contains("fps") || f.contains("memory")) {
+                Button hud = Button.builder(Component.empty(), x -> SleepStats.hud = !SleepStats.hud).size(70, 20).build();
+                list.add(new Row(() -> Component.translatable("sleepium.ui.hud"), () -> {
+                    hud.setMessage(on(SleepStats.hud));
+                    return null;
+                }, Component.translatable("sleepium.ui.hud.tip"), hud));
+            }
+        }
         List<SleepOptions.Option> opts = new ArrayList<>(SleepOptions.all());
         if (group != null) {
             opts.removeIf(o -> !group.equals(o.group()));
@@ -353,7 +393,8 @@ public final class SleepScreen extends Screen {
                     Component.translatable("sleepium.ui.group." + group + ".desc"), new AbstractWidget[0]));            if (group.equals("threads")) fillCores();
         }
         for (SleepOptions.Option o : opts) {
-            if (group == null && !f.isEmpty() && !o.key().toLowerCase(Locale.ROOT).contains(f) && !o.description().toLowerCase(Locale.ROOT).contains(f))
+            if (group == null && !f.isEmpty() && !o.shortName().toLowerCase(Locale.ROOT).contains(f) && !o.key().toLowerCase(Locale.ROOT).contains(f)
+                    && !o.group().toLowerCase(Locale.ROOT).contains(f) && !o.description().toLowerCase(Locale.ROOT).contains(f))
                 continue;
             boolean locked = SleepConfig.locked(o.key());
             boolean part = !o.partOf().isEmpty();
@@ -489,18 +530,22 @@ public final class SleepScreen extends Screen {
             return null;
         }, Component.translatable("sleepium.ui.hud.rate.tip"), rate));
         list.add(new Row(() -> Component.translatable("sleepium.ui.hud.scale"), null, Component.translatable("sleepium.ui.hud.scale.tip"), new HudScaleSlider(110)));
-        Button move = Button.builder(Component.translatable("sleepium.ui.hud.move.button"), x -> minecraft.setScreen(new HudLayoutScreen(this))).size(110, 20).build();
-        list.add(new Row(() -> Component.translatable("sleepium.ui.hud.move"), null, Component.translatable("sleepium.ui.hud.move.tip"), move));
+        Button move = Button.builder(Component.translatable("sleepium.ui.hud.move.button"), x -> minecraft.setScreen(new HudLayoutScreen(this))).size(80, 20).build();
+        Button resetCol = Button.builder(Component.translatable("sleepium.ui.hud.color.reset"), x -> Hud.resetColors()).size(88, 20).build();
+        list.add(new Row(() -> Component.translatable("sleepium.ui.hud.move"), null, Component.translatable("sleepium.ui.hud.move.tip"), resetCol, move));
         for (String w : Hud.WIDGETS) {
+            Button col = Button.builder(Component.empty(), x -> Hud.cycleColor(w, Screen.hasShiftDown() ? -1 : 1)).size(78, 20)
+                    .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("sleepium.ui.hud.color.tip"))).build();
             Button b = Button.builder(Component.empty(), x -> {
                 int i = java.util.Arrays.asList(Hud.CORNERS).indexOf(Hud.corner(w));
                 Hud.corner(w, Hud.CORNERS[(i + 1) % Hud.CORNERS.length]);
-            }).size(110, 20).build();
+            }).size(90, 20).build();
             list.add(new Row(() -> Component.translatable("sleepium.ui.hud.w." + w), () -> {
                 String c = Hud.corner(w);
+                col.setMessage(colorLabel(w));
                 b.setMessage(Component.translatable("sleepium.ui.hud.c." + c).withStyle(c.equals("off") ? ChatFormatting.GRAY : ChatFormatting.GREEN));
                 return null;
-            }, Component.translatable("sleepium.ui.hud.w." + w + ".tip"), b));
+            }, Component.translatable("sleepium.ui.hud.w." + w + ".tip"), col, b));
         }
     }
 
