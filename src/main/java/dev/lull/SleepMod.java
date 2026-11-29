@@ -90,7 +90,7 @@ public final class SleepMod {
         gameBus.addListener(net.neoforged.neoforge.event.level.ChunkEvent.Load.class, GenBench::onChunkLoad);
         if (FMLEnvironment.dist.isClient()) {
             ClientMeter.register(gameBus);   // class is only loaded on the physical client
-            dev.lull.ui.SleepUi.register(container, gameBus);   // the settings screen (mod list, Options)
+            dev.lull.ui.SleepUi.register(modBus, container, gameBus);   // the settings screen (mod list, Options) and zoom keybind
             gameBus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, net.neoforged.neoforge.client.event.RenderFrameEvent.Pre.class,
                     e -> {
                         dev.lull.optsupport.RenderCache.frame();
