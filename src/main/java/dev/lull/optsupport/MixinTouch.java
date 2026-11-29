@@ -41,7 +41,8 @@ public final class MixinTouch {
      */
     private static boolean ours(String config) {
         if (config.startsWith("sleepium-foreign-test")) return !Boolean.getBoolean("sleep.foreignTest")
-                && !Boolean.getBoolean("sleep.test.overwriteChunkGen") && !Boolean.getBoolean("sleep.test.touchIoWorker");
+                && !Boolean.getBoolean("sleep.test.overwriteChunkGen") && !Boolean.getBoolean("sleep.test.touchIoWorker")
+                && !Boolean.getBoolean("sleep.test.byepregenDfc");
         if (config.startsWith("sleepium-modlike-test")) return !Boolean.getBoolean("sleep.test.modlike");   // (testmods.modlike: mods' mixins with unsafe state)
         return config.startsWith("sleepium") || config.startsWith("probe");
     }
@@ -505,7 +506,7 @@ public final class MixinTouch {
     }
 
     /** every foreign mixin on any method of this class */
-    static Set<String> culpritsOnClass(String internalName) {
+    public static Set<String> culpritsOnClass(String internalName) {
         index();
         Set<String> out = new java.util.LinkedHashSet<>();
         for (var e : WHO_MIX.entrySet()) if (e.getKey().startsWith(internalName + "#")) out.addAll(e.getValue());
