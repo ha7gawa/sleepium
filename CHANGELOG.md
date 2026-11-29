@@ -4,6 +4,26 @@ Versions follow [Semantic Versioning](https://semver.org): a patch release fixes
 release changes the API (`dev.lull.api`) or the settings in a way that needs attention. Jars are named
 `sleepium-<version>+mc<minecraft version>-<loader>.jar` (before 1.1.0 without the loader).
 
+## 1.4.18 - 2026-11-29
+
+- **OptiFine-style zoom.** Hold `C` (rebindable under Controls -> Key Binds -> Sleepium) for a smooth 4x zoom with
+  cinematic smooth camera; scroll the mouse wheel while holding zoom to adjust magnification (1.5x to 16x, without
+  scrolling the hotbar). Uses native Forge / NeoForge viewport and input events (no mixins, compatible with Embeddium,
+  Iris and camera mods). Toggle Zoom and Smooth camera in Options -> Sleepium -> Overview (saved in
+  `config/sleepium-hud.properties`). Both versions.
+- **Top search bar on the settings screen.** The search box now sits directly in the top header of Options -> Sleepium
+  (on Overview and every page, like Embeddium) instead of only inside the All flags tab at the bottom. Typing filters
+  all settings, flags, Zoom and HUD immediately without losing focus; clearing it returns to the current page. Both
+  versions.
+- **Custom colours per HUD widget.** Each HUD widget (`Frames`, `Memory`, `Clock`, `Server tick`, `Position`, etc.)
+  now has its own colour selector on Options -> Sleepium -> HUD (11 presets including Yellow, Purple, Aqua, Gold,
+  Green, Red, Pink, Blue, Orange, White, Gray, plus Default; click for next, Shift+click for previous, and a
+  `Reset colors` button). Any custom `#RRGGBB` hex colour can also be set in `config/sleepium-hud.properties`
+  (`hud.color.<widget>`). Both versions.
+- Verified on live GPU clients for both 1.20.1 Forge and 1.21.1 NeoForge (Overview top search bar, HUD settings page
+  with colour pickers, coloured in-game HUD with purple FPS / yellow Memory / `#00ffcc` Clock, and 4x Zoom with normal
+  hand FOV).
+
 ## 1.4.17 - 2026-11-29
 
 - **Fixed: `NoiseOnce` (and `ColumnMemo`) failed to rebuild `DensityFunctions` records when other mods added cache fields to them (Bons and Furious, FastChunkGen)** ([#19](https://github.com/ha7gawa/sleepium/issues/19)).
