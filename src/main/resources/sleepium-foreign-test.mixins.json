@@ -9,7 +9,8 @@
     "ForeignPostWrapMixin",
     "ForeignTrackedMixin",
     "ForeignChunkGenOverwriteMixin",
-    "ForeignIoWorkerTouchMixin"
+    "ForeignIoWorkerTouchMixin",
+    "ForeignDensityFieldMixin"
   ],
   "injectors": {
     "defaultRequire": 1

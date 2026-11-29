@@ -186,18 +186,8 @@ public final class NoiseOnce {
     }
 
     private static Field[] fields(Class<?> c) {
-        return FIELDS.computeIfAbsent(c, k -> {
-            List<Field> out = new ArrayList<>();
-            for (Field f : k.getDeclaredFields()) {
-                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
-                f.setAccessible(true);
-                out.add(f);
-            }
-            return out.toArray(new Field[0]);
-        });
+        return ColumnMemo.recordFields(c);
     }
-
-    private static final Map<Class<?>, Field[]> FIELDS = new ConcurrentHashMap<>();
 
     // ------------------------------------------------------------------ the rewrite
 

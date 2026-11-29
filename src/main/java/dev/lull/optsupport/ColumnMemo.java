@@ -195,12 +195,19 @@ public final class ColumnMemo {
     }
 
     /**
-     * A record's component fields in component order (its non-static fields), accessible. Fields, not accessors: 1.20.1's
-     * production renames a record's accessor methods apart from its component names (RecordComponent.getAccessor finds
-     * nothing there).
+     * A record's canonical component fields in component order, accessible - excluding extra fields added by other mods'
+     * mixins (issue #19: e.g. cache fields on DensityFunctions$Ap2). Fields, not accessors: 1.20.1's production renames
+     * a record's accessor methods apart from its component names (RecordComponent.getAccessor finds nothing there).
      */
-    private static java.lang.reflect.Field[] fields(Class<?> c) {
+    static java.lang.reflect.Field[] recordFields(Class<?> c) {
         return FIELDS.computeIfAbsent(c, k -> {
+            java.lang.reflect.RecordComponent[] comps = k.getRecordComponents();
+            if (comps != null) {
+                java.lang.reflect.Field[] byName = matchByName(k, comps);
+                if (byName != null) return byName;
+                java.lang.reflect.Field[] byType = matchByType(k, comps);
+                if (byType != null) return byType;
+            }
             java.util.ArrayList<java.lang.reflect.Field> out = new java.util.ArrayList<>();
             for (java.lang.reflect.Field f : k.getDeclaredFields()) {
                 if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
@@ -209,6 +216,56 @@ public final class ColumnMemo {
             }
             return out.toArray(new java.lang.reflect.Field[0]);
         });
+    }
+
+    private static java.lang.reflect.Field[] matchByName(Class<?> k, java.lang.reflect.RecordComponent[] comps) {
+        java.lang.reflect.Field[] out = new java.lang.reflect.Field[comps.length];
+        for (int i = 0; i < comps.length; i++) {
+            java.lang.reflect.Field f;
+            try {
+                f = k.getDeclaredField(comps[i].getName());
+            } catch (NoSuchFieldException ignored) {
+                return null;
+            }
+            if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getType() != comps[i].getType()) return null;
+            f.setAccessible(true);
+            out[i] = f;
+        }
+        return out;
+    }
+
+    private static java.lang.reflect.Field[] matchByType(Class<?> k, java.lang.reflect.RecordComponent[] comps) {
+        java.util.ArrayList<java.lang.reflect.Field> finals = new java.util.ArrayList<>();
+        java.util.ArrayList<java.lang.reflect.Field> all = new java.util.ArrayList<>();
+        for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+            int mod = f.getModifiers();
+            if (java.lang.reflect.Modifier.isStatic(mod)) continue;
+            all.add(f);
+            if (java.lang.reflect.Modifier.isFinal(mod)) finals.add(f);
+        }
+        for (java.util.List<java.lang.reflect.Field> pool : java.util.List.of(finals, all)) {
+            if (pool.size() < comps.length) continue;
+            java.lang.reflect.Field[] out = new java.lang.reflect.Field[comps.length];
+            int p = 0;
+            boolean ok = true;
+            for (int i = 0; i < comps.length; i++) {
+                while (p < pool.size() && pool.get(p).getType() != comps[i].getType()) p++;
+                if (p >= pool.size()) {
+                    ok = false;
+                    break;
+                }
+                out[i] = pool.get(p++);
+            }
+            if (ok) {
+                for (java.lang.reflect.Field f : out) f.setAccessible(true);
+                return out;
+            }
+        }
+        return null;
+    }
+
+    private static java.lang.reflect.Field[] fields(Class<?> c) {
+        return recordFields(c);
     }
 
     private static final Map<Class<?>, java.lang.reflect.Field[]> FIELDS = new java.util.concurrent.ConcurrentHashMap<>();
