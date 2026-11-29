@@ -8,7 +8,8 @@
   "mixins": [
     "ForeignFurnaceMixin",
     "ForeignChunkGenOverwriteMixin",
-    "ForeignIoWorkerTouchMixin"
+    "ForeignIoWorkerTouchMixin",
+    "ForeignDensityFieldMixin"
   ],
   "injectors": {
     "defaultRequire": 1
