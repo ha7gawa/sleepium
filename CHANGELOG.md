@@ -4,6 +4,18 @@ Versions follow [Semantic Versioning](https://semver.org): a patch release fixes
 release changes the API (`dev.lull.api`) or the settings in a way that needs attention. Jars are named
 `sleepium-<version>+mc<minecraft version>-<loader>.jar` (before 1.1.0 without the loader).
 
+## 1.4.19 - 2026-11-29
+
+- **Fixed: massive `NoiseChunk` log spam (`Missing runtime NoiseInterpolator ... tokens=0`) alongside ByePregen (since 1.4.17).**
+  Once 1.4.17 fixed `NoiseOnce` rebuilding `DensityFunctions$Ap2`, `WorldgenNoiseOnceMixin` started rewriting
+  `NoiseRouter.finalDensity()` in `NoiseChunk.<init>` with newly constructed `Interpolated` marker instances, which
+  did not match the marker identities pre-compiled into ByePregen's DFC `ColumnTemplate`. `WorldgenNoiseOnceMixin` now
+  automatically yields whenever ByePregen (`byepregen`) or another `NoiseChunk` density-function compiler mixin is
+  present, while continuing to apply normally when no such compiler is installed. Both versions.
+- Verified on both 1.20.1 Forge and 1.21.1 NeoForge with a `ForeignDensityNoiseChunkMixin` DFC test probe (clean yield)
+  and normal world generation (`NoiseOnce` active).
+- Workaround for 1.4.17-1.4.18 in `config/sleepium.properties`: `lab.opt.WorldgenNoiseOnceMixin=false`.
+
 ## 1.4.18 - 2026-11-29
 
 - **OptiFine-style zoom.** Hold `C` (rebindable under Controls -> Key Binds -> Sleepium) for a smooth 4x zoom with

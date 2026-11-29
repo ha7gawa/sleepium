@@ -1,6 +1,7 @@
 {
   "homepage": "https://modrinth.com/mod/sleepium",
   "1.21.1": {
+    "1.4.19": "Fixed WorldgenNoiseOnceMixin breaking ByePregen's DFC (Missing runtime NoiseInterpolator log spam since 1.4.17) by yielding automatically to ByePregen and NoiseChunk DFC mods.",
     "1.4.18": "Added OptiFine-style zoom (C + mouse wheel + smooth camera), top search bar on the main settings screen, and custom per-widget HUD colours.",
     "1.4.17": "Fixed NoiseOnce and ColumnMemo failing to rebuild DensityFunctions records when mods like Bons and Furious or FastChunkGen add mixin cache fields (#19).",
     "1.4.16": "Fixed StoredRing writing empty chunk NBT when ChunkIoWorkerMixin yields to mods like FastChunkGen (#18), plus companion yields for ChunkIoRegionMixin and BlockMeshMemoMixin.",
@@ -52,12 +53,13 @@
     "1.0.0": "The first public release."
   },
   "promos": {
-    "1.21.1-latest": "1.4.18",
-    "1.21.1-recommended": "1.4.18",
-    "1.20.1-latest": "1.4.18",
-    "1.20.1-recommended": "1.4.18"
+    "1.21.1-latest": "1.4.19",
+    "1.21.1-recommended": "1.4.19",
+    "1.20.1-latest": "1.4.19",
+    "1.20.1-recommended": "1.4.19"
   },
   "1.20.1": {
+    "1.4.19": "Fixed WorldgenNoiseOnceMixin breaking ByePregen's DFC (Missing runtime NoiseInterpolator log spam since 1.4.17) by yielding automatically to ByePregen and NoiseChunk DFC mods.",
     "1.4.18": "Added OptiFine-style zoom (C + mouse wheel + smooth camera), top search bar on the main settings screen, and custom per-widget HUD colours.",
     "1.4.17": "Fixed NoiseOnce and ColumnMemo failing to rebuild DensityFunctions records when mods like Bons and Furious or FastChunkGen add mixin cache fields (#19).",
     "1.4.16": "Fixed StoredRing writing empty chunk NBT when ChunkIoWorkerMixin yields to mods like FastChunkGen (#18), plus companion yields for ChunkIoRegionMixin and BlockMeshMemoMixin.",
