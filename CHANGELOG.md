@@ -4,6 +4,19 @@ Versions follow [Semantic Versioning](https://semver.org): a patch release fixes
 release changes the API (`dev.lull.api`) or the settings in a way that needs attention. Jars are named
 `sleepium-<version>+mc<minecraft version>-<loader>.jar` (before 1.1.0 without the loader).
 
+## 1.4.17 - 2026-11-29
+
+- **Fixed: `NoiseOnce` (and `ColumnMemo`) failed to rebuild `DensityFunctions` records when other mods added cache fields to them (Bons and Furious, FastChunkGen)** ([#19](https://github.com/ha7gawa/sleepium/issues/19)).
+  Previously, `fields()` collected every non-static declared field of a record and looked up a constructor matching all of
+  them, throwing `NoSuchMethodException` on `DensityFunctions$Ap2` when mods added fields such as `byte bons$zt` and
+  `int fastchunkgen$hash` and causing `NoiseOnce` to leave the overworld router unoptimized. Both `ColumnMemo` and
+  `NoiseOnce` now resolve only canonical record component fields via `Class.getRecordComponents()` (matching component/SRG
+  names on 1.20.1 without calling `RecordComponent.getAccessor()`, with a `final`-field type-order fallback). Both versions.
+- Verified with a foreign mixin adding `byte` + `int` fields to `DensityFunctions$Ap2`: `NoiseOnce` now rewrites the
+  router cleanly (`1 repeated` corner subtree, `2 y-free` column subtrees), passes step-by-step world-generation exactness
+  (`genstep.py`: 64/64 chunks `EXACT per step`), and recovers +13 % (1.20.1: `212.9 -> 240.7 chunks/s`) to +18-20 %
+  (1.21.1: `325.2 -> 389.6 chunks/s`) chunk-generation speed.
+
 ## 1.4.16 - 2026-11-28
 
 - **Fixed: `StoredRing` wrote empty chunk NBT (`0a 00 00 00`) on disk when `ChunkIoWorkerMixin` yielded to another IO mod (FastChunkGen)** ([#18](https://github.com/ha7gawa/sleepium/issues/18)).
