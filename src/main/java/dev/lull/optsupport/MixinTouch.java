@@ -214,46 +214,53 @@ public final class MixinTouch {
         indexModFiles(m);
         try {
             var provider = org.spongepowered.asm.service.MixinService.getService().getBytecodeProvider();
-            for (org.spongepowered.asm.mixin.transformer.Config c : org.spongepowered.asm.mixin.Mixins.getConfigs()) {
-                org.spongepowered.asm.mixin.extensibility.IMixinConfig mc = c.getConfig();
+            for (org.spongepowered.asm.mixin.extensibility.IMixinConfig mc : allConfigs()) {
                 if (mc == null) continue;
                 if (ours(mc.getName())) continue;   // (the engine's and its framework's)
                 String pkg = mc.getMixinPackage();
                 if (pkg == null) continue;
                 if (!pkg.isEmpty() && !pkg.endsWith(".")) pkg += ".";
+                java.util.Set<String> clsNames = new java.util.LinkedHashSet<>();
                 for (String field : new String[] {"mixinClasses", "mixinClassesClient", "mixinClassesServer"}) {
-                    Field f = mc.getClass().getDeclaredField(field);
+                    try {
+                        Field f = mc.getClass().getDeclaredField(field);
+                        f.setAccessible(true);
+                        if (f.get(mc) instanceof List<?> names)
+                            for (Object n : names) if (n != null) clsNames.add(pkg + n);
+                    } catch (ReflectiveOperationException ignored) {}
+                }
+                try {
+                    Field f = mc.getClass().getDeclaredField("mixins");
                     f.setAccessible(true);
-                    Object list = f.get(mc);
-                    if (!(list instanceof List<?> names)) continue;
-                    for (Object n : names) {
-                        String cls = pkg + n;
-                        if (cls.startsWith("dev.lull.") || cls.startsWith("dev.probe.")) continue;
-                        ClassNode cn;
-                        try {
-                            cn = provider.getClassNode(cls);
-                        } catch (Throwable t) {
-                            continue;
-                        }
-                        Set<String> methods = new HashSet<>();
-                        List<String> reds, args, ows;
-                        REFMAP.set(refMapper(mc, cn.name));
-                        try {
-                            collect(cn, methods);
-                            reds = redirectKeys(cn);
-                            args = argKeys(cn);
-                            ows = overwriteNames(cn);
-                        } finally {
-                            REFMAP.remove();
-                        }
-                        for (String target : targets(cn)) {
-                            m.computeIfAbsent(target, k -> new HashSet<>()).addAll(methods);
-                            if (!reds.isEmpty()) REDIRECTS.computeIfAbsent(target, k -> new HashSet<>()).addAll(reds);
-                            if (!args.isEmpty()) ARGMODS.computeIfAbsent(target, k -> new HashSet<>()).addAll(args);
-                            if (!ows.isEmpty()) OVERWRITES.computeIfAbsent(target, k -> new HashSet<>()).addAll(ows);
-                            noteWho(target, CONFIG_MOD.getOrDefault(mc.getName(), mc.getName()), cn.name, methods, reds, args, ows);
-                            MIXIN_CONFIG.putIfAbsent(cls, mc.getName());
-                        }
+                    if (f.get(mc) instanceof List<?> infos)
+                        for (Object o : infos) if (o instanceof IMixinInfo mi) clsNames.add(mi.getClassName());
+                } catch (ReflectiveOperationException ignored) {}
+                for (String cls : clsNames) {
+                    if (cls.startsWith("dev.lull.") || cls.startsWith("dev.probe.")) continue;
+                    ClassNode cn;
+                    try {
+                        cn = provider.getClassNode(cls);
+                    } catch (Throwable t) {
+                        continue;
+                    }
+                    Set<String> methods = new HashSet<>();
+                    List<String> reds, args, ows;
+                    REFMAP.set(refMapper(mc, cn.name));
+                    try {
+                        collect(cn, methods);
+                        reds = redirectKeys(cn);
+                        args = argKeys(cn);
+                        ows = overwriteNames(cn);
+                    } finally {
+                        REFMAP.remove();
+                    }
+                    for (String target : targets(cn)) {
+                        m.computeIfAbsent(target, k -> new HashSet<>()).addAll(methods);
+                        if (!reds.isEmpty()) REDIRECTS.computeIfAbsent(target, k -> new HashSet<>()).addAll(reds);
+                        if (!args.isEmpty()) ARGMODS.computeIfAbsent(target, k -> new HashSet<>()).addAll(args);
+                        if (!ows.isEmpty()) OVERWRITES.computeIfAbsent(target, k -> new HashSet<>()).addAll(ows);
+                        noteWho(target, CONFIG_MOD.getOrDefault(mc.getName(), mc.getName()), cn.name, methods, reds, args, ows);
+                        MIXIN_CONFIG.putIfAbsent(cls, mc.getName());
                     }
                 }
             }
