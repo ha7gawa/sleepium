@@ -210,38 +210,45 @@ public final class MixinTouch {
         indexModFiles(m);
         try {
             var provider = org.spongepowered.asm.service.MixinService.getService().getBytecodeProvider();
-            for (org.spongepowered.asm.mixin.transformer.Config c : org.spongepowered.asm.mixin.Mixins.getConfigs()) {
-                org.spongepowered.asm.mixin.extensibility.IMixinConfig mc = c.getConfig();
+            for (org.spongepowered.asm.mixin.extensibility.IMixinConfig mc : allConfigs()) {
                 if (mc == null) continue;
                 if (ours(mc.getName())) continue;   // (the engine's and its framework's)
                 String pkg = mc.getMixinPackage();
                 if (pkg == null) continue;
                 if (!pkg.isEmpty() && !pkg.endsWith(".")) pkg += ".";
+                java.util.Set<String> clsNames = new java.util.LinkedHashSet<>();
                 for (String field : new String[] {"mixinClasses", "mixinClassesClient", "mixinClassesServer"}) {
-                    Field f = mc.getClass().getDeclaredField(field);
+                    try {
+                        Field f = mc.getClass().getDeclaredField(field);
+                        f.setAccessible(true);
+                        if (f.get(mc) instanceof List<?> names)
+                            for (Object n : names) if (n != null) clsNames.add(pkg + n);
+                    } catch (ReflectiveOperationException ignored) {}
+                }
+                try {
+                    Field f = mc.getClass().getDeclaredField("mixins");
                     f.setAccessible(true);
-                    Object list = f.get(mc);
-                    if (!(list instanceof List<?> names)) continue;
-                    for (Object n : names) {
-                        String cls = pkg + n;
-                        if (cls.startsWith("dev.lull.") || cls.startsWith("dev.probe.")) continue;
-                        ClassNode cn;
-                        try {
-                            cn = provider.getClassNode(cls);
-                        } catch (Throwable t) {
-                            continue;
-                        }
-                        Set<String> methods = new HashSet<>();
-                        collect(cn, methods);
-                        List<String> reds = redirectKeys(cn), args = argKeys(cn), ows = overwriteNames(cn);
-                        for (String target : targets(cn)) {
-                            m.computeIfAbsent(target, k -> new HashSet<>()).addAll(methods);
-                            if (!reds.isEmpty()) REDIRECTS.computeIfAbsent(target, k -> new HashSet<>()).addAll(reds);
-                            if (!args.isEmpty()) ARGMODS.computeIfAbsent(target, k -> new HashSet<>()).addAll(args);
-                            if (!ows.isEmpty()) OVERWRITES.computeIfAbsent(target, k -> new HashSet<>()).addAll(ows);
-                            noteWho(target, CONFIG_MOD.getOrDefault(mc.getName(), mc.getName()), cn.name, methods, reds, args, ows);
-                            MIXIN_CONFIG.putIfAbsent(cls, mc.getName());
-                        }
+                    if (f.get(mc) instanceof List<?> infos)
+                        for (Object o : infos) if (o instanceof IMixinInfo mi) clsNames.add(mi.getClassName());
+                } catch (ReflectiveOperationException ignored) {}
+                for (String cls : clsNames) {
+                    if (cls.startsWith("dev.lull.") || cls.startsWith("dev.probe.")) continue;
+                    ClassNode cn;
+                    try {
+                        cn = provider.getClassNode(cls);
+                    } catch (Throwable t) {
+                        continue;
+                    }
+                    Set<String> methods = new HashSet<>();
+                    collect(cn, methods);
+                    List<String> reds = redirectKeys(cn), args = argKeys(cn), ows = overwriteNames(cn);
+                    for (String target : targets(cn)) {
+                        m.computeIfAbsent(target, k -> new HashSet<>()).addAll(methods);
+                        if (!reds.isEmpty()) REDIRECTS.computeIfAbsent(target, k -> new HashSet<>()).addAll(reds);
+                        if (!args.isEmpty()) ARGMODS.computeIfAbsent(target, k -> new HashSet<>()).addAll(args);
+                        if (!ows.isEmpty()) OVERWRITES.computeIfAbsent(target, k -> new HashSet<>()).addAll(ows);
+                        noteWho(target, CONFIG_MOD.getOrDefault(mc.getName(), mc.getName()), cn.name, methods, reds, args, ows);
+                        MIXIN_CONFIG.putIfAbsent(cls, mc.getName());
                     }
                 }
             }
@@ -266,8 +273,7 @@ public final class MixinTouch {
             for (var info : mods.getModFiles()) {
                 var file = info.getFile();
                 String modId = info.getMods().isEmpty() ? info.moduleName() : info.getMods().get(0).getModId();
-                for (var cfg : file.getMixinConfigs()) {
-                    String name = cfg.config();
+                for (String name : modMixinConfigs(file)) {
                     CONFIG_MOD.put(name, modId);
                     indexingConfig = name;
                     if (Boolean.getBoolean("sleep.mixinIndex.debug")) System.out.println("[sleep/opt] mixin index: " + info.moduleName() + " " + name + " -> " + file.findResource(name));
@@ -308,6 +314,32 @@ public final class MixinTouch {
         } catch (Throwable t) {
             System.out.println("[sleep/opt] foreign mixin index (mod files) incomplete: " + t);
         }
+    }
+
+    /**
+     * Every mixin config of a NeoForge mod file: {@code [[mixins]]} in neoforge.mods.toml
+     * ({@link net.neoforged.neoforgespi.locating.IModFile#getMixinConfigs()}) plus legacy
+     * {@code MixinConfigs} in {@code META-INF/MANIFEST.MF} (used by mods such as Flerovium that
+     * register configs via the jar manifest without listing them in neoforge.mods.toml).
+     */
+    private static java.util.Set<String> modMixinConfigs(net.neoforged.fml.loading.moddiscovery.ModFile file) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        for (var cfg : file.getMixinConfigs()) out.add(cfg.config());
+        try {
+            java.nio.file.Path mf = file.findResource("META-INF", "MANIFEST.MF");
+            if (mf != null && java.nio.file.Files.exists(mf)) {
+                java.util.jar.Manifest man;
+                try (var in = java.nio.file.Files.newInputStream(mf)) {
+                    man = new java.util.jar.Manifest(in);
+                }
+                String v = man.getMainAttributes().getValue("MixinConfigs");
+                if (v != null)
+                    for (String s : v.split(",")) if (!s.isBlank()) out.add(s.trim());
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            System.out.println("[sleep/opt] manifest mixin configs of " + file.getFileName() + " not read: " + e);
+        }
+        return out;
     }
 
     /** Every mixin class of this mod's configs (sleepium*.mixins.json), read from the mod file (no code). */
@@ -353,8 +385,7 @@ public final class MixinTouch {
             if (mods == null) return out;
             for (var info : mods.getModFiles()) {
                 var file = info.getFile();
-                for (var cfg : file.getMixinConfigs()) {
-                    String name = cfg.config();
+                for (String name : modMixinConfigs(file)) {
                     if (ours(name)) continue;
                     try {
                         java.nio.file.Path json = file.findResource(name);
