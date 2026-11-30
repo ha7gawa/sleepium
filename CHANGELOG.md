@@ -4,6 +4,22 @@ Versions follow [Semantic Versioning](https://semver.org): a patch release fixes
 release changes the API (`dev.lull.api`) or the settings in a way that needs attention. Jars are named
 `sleepium-<version>+mc<minecraft version>-<loader>.jar` (before 1.1.0 without the loader).
 
+## 1.4.20 - 2026-11-30
+
+- **Fixed: startup `@Redirect` crash alongside Flerovium (and other mods declaring `MixinConfigs` only in `META-INF/MANIFEST.MF`) on NeoForge 1.21.1.**
+  Flerovium declares `flerovium.mixins.json` via the jar manifest (`MixinConfigs:`) without a `[[mixins]]` entry in
+  `neoforge.mods.toml`. Previously, `MixinTouch` on NeoForge only scanned `ModFile.getMixinConfigs()` and
+  `Mixins.getConfigs()`, missing manifest-only configs and configs already selected into `MixinProcessor`. Because
+  `flerovium.mixins.json:Particle.ParticleEngineMixin` was invisible to the foreign mixin index,
+  `ParticleCullNoAllocMixin` did not yield and both mods redirected `ParticleEngine.render`, failing with
+  `InjectionError: FastFrustumCheck`.
+- `MixinTouch` on 1.21.1 NeoForge now combines `ModFile.getMixinConfigs()` with `META-INF/MANIFEST.MF` `MixinConfigs`
+  for both foreign mixin indexing and `RenderFieldFlow`, and `MixinTouch.index()` on both 1.20.1 Forge and 1.21.1
+  NeoForge now inspects `allConfigs()` (including `MixinProcessor` configs and prepared `mixins`).
+- Verified live on NeoForge 1.21.1 with `Flerovium 1.0.18` + `Sodium 0.8.13-beta.2` (`ParticleCullNoAllocMixin` cleanly
+  yields to `flerovium (ParticleEngineMixin)`, boots and runs in-world with zero errors), plus solo 1.21.1 NeoForge and
+  1.20.1 Forge runs with zero false yields or FPS regression.
+
 ## 1.4.19 - 2026-11-29
 
 - **Fixed: massive `NoiseChunk` log spam (`Missing runtime NoiseInterpolator ... tokens=0`) alongside ByePregen (since 1.4.17).**
